@@ -6,6 +6,7 @@ import '../providers/app_state_provider.dart';
 import '../widgets/schedule_calendar.dart';
 import '../widgets/vehicle_selector.dart';
 import '../widgets/naver_map_widget.dart';
+import '../widgets/simple_map_widget.dart';
 import '../services/location_service.dart';
 
 class DriverScreen extends StatefulWidget {
@@ -19,6 +20,7 @@ class _DriverScreenState extends State<DriverScreen> {
   int _currentIndex = 0;
   final LocationService _locationService = LocationService();
   bool _isTracking = false;
+  bool _useSimpleMap = false;
 
   @override
   void initState() {
@@ -40,11 +42,24 @@ class _DriverScreenState extends State<DriverScreen> {
         final provider = Provider.of<AppStateProvider>(context, listen: false);
         provider.setCurrentPosition(position);
         _updateMapLocation(position);
+        
+        // 위치 정보 표시
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '현재 위치: ${position.latitude.toStringAsFixed(4)}, ${position.longitude.toStringAsFixed(4)}'
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('위치를 가져올 수 없습니다: $e')),
+          SnackBar(
+            content: Text('위치 서비스 사용 불가 - 기본 위치 사용'),
+            backgroundColor: Colors.orange,
+          ),
         );
       }
     }
@@ -88,6 +103,15 @@ class _DriverScreenState extends State<DriverScreen> {
         foregroundColor: Colors.white,
         actions: [
           IconButton(
+            icon: Icon(_useSimpleMap ? Icons.map : Icons.map_outlined),
+            onPressed: () {
+              setState(() {
+                _useSimpleMap = !_useSimpleMap;
+              });
+            },
+            tooltip: _useSimpleMap ? '네이버 지도' : '간소화 지도',
+          ),
+          IconButton(
             icon: Icon(_isTracking ? Icons.stop : Icons.play_arrow),
             onPressed: _toggleTracking,
             tooltip: _isTracking ? '추적 중지' : '추적 시작',
@@ -128,13 +152,24 @@ class _DriverScreenState extends State<DriverScreen> {
       builder: (context, provider, child) {
         final position = provider.currentPosition;
 
+        if (_useSimpleMap) {
+          return SimpleMapWidget(
+            initialPosition: position,
+            onMapTapped: (tappedPosition) {
+              // 지도 탭 이벤트 처리
+            },
+          );
+        }
+
         return NaverMapWidget(
           initialPosition: position,
           onMapReady: (controller) {
             // 지도 준비 완료
+            print('네이버 지도 준비 완료');
           },
           onMapTapped: (tappedPosition) {
             // 지도 탭 이벤트 처리
+            print('지도 클릭: ${tappedPosition.latitude}, ${tappedPosition.longitude}');
           },
         );
       },
